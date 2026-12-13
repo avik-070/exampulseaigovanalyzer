@@ -1,0 +1,1639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ExamPulse AI — SSC & RRB PYQ Analyzer</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Dropzone dashed border animation */
+    .dropzone-active {
+      border-color: #4f46e5 !important;
+      background-color: #eef2ff !important;
+    }
+
+    /* Smooth fade transitions */
+    .fade-in {
+      animation: fadeIn 0.3s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Toast Notification Container (Replaces alert) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 1. TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col gap-2.5 py-3">
+        
+        <!-- Top Row: Brand Logo + Category Scope Toggle + Primary Actions -->
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-200 shrink-0">
+              <i data-lucide="cpu" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-lg tracking-tight text-slate-900">ExamPulse AI</span>
+                <span class="hidden sm:inline-block text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                  16 SSC &amp; RRB Exams
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 font-medium">All-India SSC &amp; RRB PYQ PDF Analyzer</p>
+            </div>
+          </div>
+
+          <!-- Center/Right Controls -->
+          <div class="flex items-center gap-2">
+            <!-- Board Category Toggle (All 16 / SSC 9 / RRB 7) -->
+            <div class="hidden md:inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/80 text-xs font-semibold" id="board-scope-bar">
+              <button onclick="filterBoardScope('ALL')" data-scope="ALL" class="scope-btn px-2.5 py-1 rounded-lg bg-white text-slate-900 shadow-sm transition">
+                All Exams (16)
+              </button>
+              <button onclick="filterBoardScope('SSC')" data-scope="SSC" class="scope-btn px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">
+                SSC Exams (9)
+              </button>
+              <button onclick="filterBoardScope('RRB')" data-scope="RRB" class="scope-btn px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">
+                RRB Exams (7)
+              </button>
+            </div>
+
+            <button onclick="loadSamplePreset('RRB_TECH')" class="hidden xl:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition" title="Preview RRB Technician Gr-I / Gr-III Pattern">
+              <i data-lucide="wrench" class="w-3.5 h-3.5"></i>
+              Try RRB Tech
+            </button>
+
+            <button onclick="toggleUploadZone()" id="nav-upload-btn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm shadow-indigo-200 transition">
+              <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Upload PYQ PDF</span>
+              <span class="sm:hidden">Upload</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom Sub-Header Row: Scrollable Categorized Exam Pills (9 SSC + 7 RRB = 16 Exams) -->
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 border-t border-slate-100" id="exam-filter-bar">
+          <!-- Mobile Board Quick Filter -->
+          <select id="mobile-board-select" onchange="filterBoardScope(this.value)" class="md:hidden rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-700 shrink-0">
+            <option value="ALL">All Exams (16)</option>
+            <option value="SSC">SSC Exams (9)</option>
+            <option value="RRB">RRB Exams (7)</option>
+          </select>
+
+          <!-- SSC Group Tag -->
+          <span data-board="SSC" class="board-tag text-[10px] font-extrabold uppercase tracking-wider px-2 py-1 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100 shrink-0">
+            SSC
+          </span>
+          <button data-exam="SSC_CGL" data-board="SSC" class="exam-pill active px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap bg-slate-900 text-white shadow-sm shrink-0">
+            SSC CGL
+          </button>
+          <button data-exam="SSC_CHSL" data-board="SSC" class="exam-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">
+            SSC CHSL
+          </button>
+          <button data-exam="SSC_MTS" data-board="SSC" class="exam-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">
+            SSC MTS
+          </button>
+          <button data-exam="SSC_GD" data-board="SSC" class="exam-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">
+            GD Constable
+          </button>
+          <button data-exam="SSC_CPO" data-board="SSC" class="exam-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">
+            SSC CPO (SI)
+          </button>
+          <button data-exam="SSC_JE" data-board="SSC" class="exam-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">
+            SSC JE
+          </button>
+          <button data-exam="SSC_STENO" data-board="SSC" class="exam-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">
+            Stenographer
+          </button>
+          <button data-exam="SSC_JHT" data-board="SSC" class="exam-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">
+            Jr. Hindi Translator
+          </button>
+          <button data-exam="SSC_SEL_POST" data-board="SSC" class="exam-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">
+            Selection Post
+          </button>
+
+          <!-- Divider -->
+          <span class="h-4 w-px bg-slate-200 mx-1 shrink-0" id="board-divider"></span>
+
+          <!-- RRB Group Tag -->
+          <span data-board="RRB" class="board-tag text-[10px] font-extrabold uppercase tracking-wider px-2 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100 shrink-0">
+            RRB
+          </span>
+          <button data-exam="RRB_NTPC_UG" data-board="RRB" class="exam-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">
+            NTPC (UG CBT)
+          </button>
+          <button data-exam="RRB_NTPC_GRAD" data-board="RRB" class="exam-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">
+            NTPC (Grad CBT)
+          </button>
+          <button data-exam="RRB_ALP" data-board="RRB" class="exam-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">
+            RRB ALP
+          </button>
+          <button data-exam="RRB_TECH" data-board="RRB" class="exam-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">
+            RRB Technician
+          </button>
+          <button data-exam="RRB_JE" data-board="RRB" class="exam-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">
+            RRB JE
+          </button>
+          <button data-exam="RRB_GROUP_D" data-board="RRB" class="exam-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">
+            RRB Group D
+          </button>
+          <button data-exam="RRB_RPF" data-board="RRB" class="exam-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0">
+            RRB RPF
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT WORKSPACE -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 2. PDF UPLOAD & PARSER PANEL (Collapsible Drawer) -->
+    <section id="upload-section" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden transition-all">
+      <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-slate-50 to-white">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
+            <i data-lucide="file-scan" class="w-4 h-4"></i>
+          </span>
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">PYQ &amp; Response Sheet PDF Parser</h2>
+            <p class="text-xs text-slate-500">Supports official TCS iON &amp; Eduquity SSC / RRB Answer Key PDFs (Hindi &amp; English)</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="loadSamplePreset('SSC_STENO')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition">
+            Sample: SSC Steno
+          </button>
+          <button onclick="loadSamplePreset('RRB_NTPC_GRAD')" class="text-xs font-semibold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg transition">
+            Sample: NTPC Grad
+          </button>
+          <button onclick="toggleUploadZone()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" title="Minimize/Expand Upload Panel">
+            <i id="upload-chevron" data-lucide="chevron-up" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="upload-body" class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <!-- Drag & Drop Zone -->
+        <div class="lg:col-span-7">
+          <div id="dropzone"
+               onclick="document.getElementById('pdf-file-input').click()"
+               ondragover="handleDragOver(event)"
+               ondragleave="handleDragLeave(event)"
+               ondrop="handleDrop(event)"
+               class="border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-2xl p-6 text-center cursor-pointer transition bg-slate-50/60 hover:bg-indigo-50/40 group">
+            <input type="file" id="pdf-file-input" accept=".pdf" class="hidden" onchange="handleFileSelect(event)" />
+            <div class="w-12 h-12 rounded-2xl bg-white shadow-sm border border-slate-200 mx-auto flex items-center justify-center text-indigo-600 group-hover:scale-105 transition mb-3">
+              <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+            </div>
+            <p id="dropzone-title" class="text-sm font-semibold text-slate-800">
+              Drag &amp; drop your SSC or RRB PYQ PDF here, or <span class="text-indigo-600 underline">browse file</span>
+            </p>
+            <p id="dropzone-subtitle" class="text-xs text-slate-500 mt-1">
+              Auto-detects Question IDs, Chosen Options, Correct Keys, Section Headers &amp; Marks Scheme
+            </p>
+            <div class="mt-3 flex flex-wrap justify-center gap-2 text-[11px] text-slate-500">
+              <span class="px-2 py-0.5 rounded bg-white border border-slate-200">Max 50 MB</span>
+              <span class="px-2 py-0.5 rounded bg-white border border-slate-200">TCS iON / Eduquity Format</span>
+              <span class="px-2 py-0.5 rounded bg-white border border-slate-200">Bilingual OCR Ready</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Exam Configuration & Parse Trigger -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Target Exam (16 Presets)</label>
+              <select id="upload-exam-select" onchange="selectExam(this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <optgroup label="Staff Selection Commission (SSC — 9 Exams)">
+                  <option value="SSC_CGL">SSC CGL (Tier-I / Tier-II)</option>
+                  <option value="SSC_CHSL">SSC CHSL (10+2)</option>
+                  <option value="SSC_MTS">SSC MTS &amp; Havaldar</option>
+                  <option value="SSC_GD">SSC GD Constable</option>
+                  <option value="SSC_CPO">SSC CPO (Sub-Inspector)</option>
+                  <option value="SSC_JE">SSC JE (Civil / Mech / Elec)</option>
+                  <option value="SSC_STENO">SSC Stenographer (Grade C &amp; D)</option>
+                  <option value="SSC_JHT">SSC Junior Hindi Translator (JHT)</option>
+                  <option value="SSC_SEL_POST">SSC Selection Post (Phase XII)</option>
+                </optgroup>
+                <optgroup label="Railway Recruitment Board (RRB — 7 Exams)">
+                  <option value="RRB_NTPC_UG">RRB NTPC (Under Graduate CBT)</option>
+                  <option value="RRB_NTPC_GRAD">RRB NTPC (Graduate CBT)</option>
+                  <option value="RRB_ALP">RRB ALP (Assistant Loco Pilot)</option>
+                  <option value="RRB_TECH">RRB Technician (Gr-I &amp; Gr-III)</option>
+                  <option value="RRB_JE">RRB JE (Junior Engineer CBT)</option>
+                  <option value="RRB_GROUP_D">RRB Group D (Level-1)</option>
+                  <option value="RRB_RPF">RRB RPF (SI &amp; Constable)</option>
+                </optgroup>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Shift / Paper Language</label>
+              <select id="upload-lang-select" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="EN">English Medium</option>
+                <option value="HI">Hindi Medium (हिन्दी)</option>
+                <option value="BI">Bilingual (Eng + Hin)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80 flex items-center justify-between text-xs">
+            <span class="text-slate-600 font-medium">Marking &amp; Duration:</span>
+            <span id="marking-badge" class="font-bold text-slate-900">+2.0 / -0.50 • 60 Mins</span>
+          </div>
+
+          <button onclick="runSimulatedPdfParse()" id="analyze-btn" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-semibold text-xs shadow-md shadow-indigo-200 flex items-center justify-center gap-2 transition">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span>Analyze Uploaded PDF &amp; Generate Insights</span>
+          </button>
+
+          <!-- Multi-Stage Progress Tracker (Hidden until triggered) -->
+          <div id="parse-progress-box" class="hidden space-y-2 pt-1">
+            <div class="flex items-center justify-between text-[11px] font-semibold">
+              <span id="parse-stage-label" class="text-indigo-700">Initializing PDF stream...</span>
+              <span id="parse-percent" class="text-slate-600">0%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+              <div id="parse-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACTIVE PAPER BANNER -->
+    <div class="bg-slate-900 text-white rounded-2xl p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="banner-board-badge" class="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+            SSC • TCS iON Verified
+          </span>
+          <span id="banner-shift-meta" class="text-xs text-slate-400 font-medium">
+            Shift-2 (11:45 AM – 12:45 PM) • Parsed 100 Questions
+          </span>
+        </div>
+        <h1 id="banner-paper-title" class="text-lg sm:text-xl font-bold tracking-tight">
+          SSC CGL Tier-I Official PYQ Paper Analysis
+        </h1>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="exportAnalysisCsv()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          Export CSV Report
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. EXECUTIVE KPI SUMMARY CARDS -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- KPI 1 -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Questions &amp; Marks</span>
+          <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="layers" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <div id="kpi-total-qs" class="mt-2 text-2xl font-extrabold text-slate-900">100 Qs / 200 M</div>
+        <p id="kpi-scheme-sub" class="mt-1 text-xs text-slate-500 font-medium">+2.0 Correct • -0.50 Negative • 60 Mins</p>
+      </div>
+
+      <!-- KPI 2 -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Difficulty &amp; Safe Score</span>
+          <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <i data-lucide="gauge" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <div id="kpi-difficulty" class="mt-2 text-2xl font-extrabold text-slate-900">Moderate (6.4/10)</div>
+        <p id="kpi-safe-attempts" class="mt-1 text-xs text-emerald-700 font-semibold">Safe Attempts: 78–83 Qs (152+ Marks)</p>
+      </div>
+
+      <!-- KPI 3 -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">High-Yield Core Chapters</span>
+          <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <i data-lucide="flame" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <div id="kpi-high-yield" class="mt-2 text-2xl font-extrabold text-slate-900">12 Chapters = 64%</div>
+        <p id="kpi-high-yield-sub" class="mt-1 text-xs text-slate-500 font-medium truncate">Trigonometry, Percentage, Syllogism, Static GK</p>
+      </div>
+
+      <!-- KPI 4 -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Time-Trap Alerts (&gt;90s)</span>
+          <span class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+            <i data-lucide="alarm-clock-off" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <div id="kpi-time-traps" class="mt-2 text-2xl font-extrabold text-rose-600">9 Questions</div>
+        <p id="kpi-time-traps-sub" class="mt-1 text-xs text-slate-500 font-medium truncate">Skip-first: Lengthy DI &amp; Complex Number Series</p>
+      </div>
+    </section>
+
+    <!-- 4. DEEP ANALYTICS TABS CONTAINER -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <!-- Tab Navigation Header -->
+      <div class="border-b border-slate-200 px-4 sm:px-6 bg-slate-50/70 flex items-center gap-2 overflow-x-auto">
+        <button onclick="switchAnalyticsTab('overview')" data-tab="overview" class="tab-btn active py-3.5 px-3 text-xs font-bold border-b-2 border-indigo-600 text-indigo-600 whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="pie-chart" class="w-4 h-4"></i>
+          Weightage &amp; Difficulty Breakdown
+        </button>
+        <button onclick="switchAnalyticsTab('topics')" data-tab="topics" class="tab-btn py-3.5 px-3 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="table-2" class="w-4 h-4"></i>
+          Topic-Wise Micro-Analysis
+        </button>
+        <button onclick="switchAnalyticsTab('explorer')" data-tab="explorer" class="tab-btn py-3.5 px-3 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="search-code" class="w-4 h-4"></i>
+          Question Explorer &amp; AI Tags
+        </button>
+        <button onclick="switchAnalyticsTab('roadmap')" data-tab="roadmap" class="tab-btn py-3.5 px-3 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="calendar-check-2" class="w-4 h-4"></i>
+          7-Day Study &amp; Revision Plan
+        </button>
+      </div>
+
+      <!-- TAB 1: WEIGHTAGE & DIFFICULTY CHARTS -->
+      <div id="tab-overview" class="tab-panel p-5 sm:p-6 space-y-6 fade-in">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Donut Chart -->
+          <div class="lg:col-span-5 bg-slate-50/60 rounded-2xl p-4 border border-slate-200/80 flex flex-col justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Section-Wise Marks &amp; Question Share</h3>
+              <p class="text-xs text-slate-500">Exact blueprint extracted from the active PYQ PDF</p>
+            </div>
+            <div class="relative h-64 my-3">
+              <canvas id="weightageChart"></canvas>
+            </div>
+            <div id="section-pills-summary" class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-200/70"></div>
+          </div>
+
+          <!-- Stacked Difficulty Bar Chart -->
+          <div class="lg:col-span-7 bg-slate-50/60 rounded-2xl p-4 border border-slate-200/80 flex flex-col justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Sectional Difficulty Matrix (Easy vs. Moderate vs. Hard)</h3>
+              <p class="text-xs text-slate-500">Identifies scoring sections vs. accuracy-trap sections</p>
+            </div>
+            <div class="relative h-64 my-3">
+              <canvas id="difficultyChart"></canvas>
+            </div>
+            <div id="exam-strategy-callout" class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 text-xs text-indigo-950 flex items-start gap-2.5">
+              <i data-lucide="lightbulb" class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5"></i>
+              <span id="strategy-callout-text">Recommended Exam Pacing: Finish GA &amp; English in 16 mins, Reasoning in 18 mins, reserving 26 mins for Quantitative Aptitude.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: TOPIC-WISE MICRO-ANALYSIS -->
+      <div id="tab-topics" class="tab-panel hidden p-5 sm:p-6 space-y-4 fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="relative flex-1 max-w-md">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="topic-search-input" oninput="renderTopicTable()" placeholder="Search chapter or concept (e.g., Trigonometry, Articles, Ohm's Law)..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="topic-subject-filter" onchange="renderTopicTable()" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+              <option value="ALL">All Sections</option>
+            </select>
+            <select id="topic-roi-filter" onchange="renderTopicTable()" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+              <option value="ALL">All Priority Tags</option>
+              <option value="Must Do">Must Do</option>
+              <option value="High ROI">High ROI</option>
+              <option value="Time Consuming">Time Consuming</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-4">Section</th>
+                <th class="py-3 px-4">Chapter / Sub-Topic</th>
+                <th class="py-3 px-4 text-center">Qs Asked</th>
+                <th class="py-3 px-4 text-center">Weightage</th>
+                <th class="py-3 px-4 text-center">Avg Ideal Time</th>
+                <th class="py-3 px-4">AI Priority Tag</th>
+              </tr>
+            </thead>
+            <tbody id="topic-table-body" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 3: QUESTION EXPLORER & AI TAGS -->
+      <div id="tab-explorer" class="tab-panel hidden p-5 sm:p-6 space-y-4 fade-in">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <select id="explorer-subject-filter" onchange="renderQuestionExplorer()" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+              <option value="ALL">All Sections</option>
+            </select>
+            <select id="explorer-diff-filter" onchange="renderQuestionExplorer()" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+              <option value="ALL">All Difficulty Levels</option>
+              <option value="Easy">Easy</option>
+              <option value="Moderate">Moderate</option>
+              <option value="Hard">Hard (Time-Trap)</option>
+            </select>
+          </div>
+          <span class="text-xs text-slate-500 font-medium">Showing representative parsed questions with AI solve-time benchmarks</span>
+        </div>
+
+        <div id="question-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+
+      <!-- TAB 4: 7-DAY STUDY & REVISION PLAN -->
+      <div id="tab-roadmap" class="tab-panel hidden p-5 sm:p-6 space-y-4 fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4">
+          <div>
+            <h3 class="text-sm font-bold text-emerald-950">AI-Generated 7-Day High-ROI Sprint Plan</h3>
+            <p class="text-xs text-emerald-800 mt-0.5">Prioritizes high-frequency chapters from this exact paper while isolating low-ROI time traps.</p>
+          </div>
+          <button onclick="exportAnalysisCsv()" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shrink-0 transition">
+            Download Study Checklist (.CSV)
+          </button>
+        </div>
+
+        <div id="roadmap-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-slate-200 bg-white py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>ExamPulse AI • Complete 16-Exam SSC &amp; RRB Previous Year Question Paper Analyzer</span>
+      <span>Built for Indian Government Exam Aspirants (TCS iON &amp; Eduquity Pattern Ready)</span>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. COMPREHENSIVE 16-EXAM DATABASE (9 SSC + 7 RRB)
+    // =========================================================================
+    const EXAM_PRESETS = {
+      // ---------------------- 9 SSC EXAMS ----------------------
+      SSC_CGL: {
+        board: 'SSC',
+        shortName: 'SSC CGL',
+        title: 'SSC CGL Tier-I Official PYQ Paper Analysis',
+        shiftMeta: 'Shift-2 (11:45 AM – 12:45 PM) • 100 Questions • 60 Mins',
+        marking: '+2.0 / -0.50 • 60 Mins',
+        totalQsText: '100 Qs / 200 M',
+        schemeSub: '+2.0 Correct • -0.50 Negative • 60 Mins',
+        difficulty: 'Moderate (6.4/10)',
+        safeAttempts: 'Safe Attempts: 78–83 Qs (152+ Marks)',
+        highYield: '12 Chapters = 64%',
+        highYieldSub: 'Trigonometry, Geometry, Syllogism, Static GK & Art',
+        timeTraps: '9 Questions',
+        timeTrapsSub: 'Skip-first: 4-Graph DI & Twin Number Series',
+        strategyTip: 'Recommended 60-Min Split: GA (7m) → English (10m) → Reasoning (17m) → Quant (26m). Attempt Trigonometry & Algebraic Identities before lengthy DI.',
+        sections: [
+          { name: 'General Intelligence & Reasoning', qs: 25, marks: 50, easy: 16, mod: 7, hard: 2, color: '#6366f1' },
+          { name: 'General Awareness', qs: 25, marks: 50, easy: 9, mod: 11, hard: 5, color: '#f59e0b' },
+          { name: 'Quantitative Aptitude', qs: 25, marks: 50, easy: 11, mod: 10, hard: 4, color: '#10b981' },
+          { name: 'English Comprehension', qs: 25, marks: 50, easy: 15, mod: 8, hard: 2, color: '#8b5cf6' }
+        ],
+        topics: [
+          { section: 'Quantitative Aptitude', chapter: 'Trigonometry & Heights/Distances', qs: 3, weight: '6.0%', time: '52s', tag: 'Must Do' },
+          { section: 'Quantitative Aptitude', chapter: 'Geometry & Mensuration (2D/3D)', qs: 4, weight: '8.0%', time: '68s', tag: 'High ROI' },
+          { section: 'Quantitative Aptitude', chapter: 'Data Interpretation (Bar/Pie)', qs: 4, weight: '8.0%', time: '95s', tag: 'Time Consuming' },
+          { section: 'General Awareness', chapter: 'Static GK (Classical Dance, Festivals, Awards)', qs: 7, weight: '14.0%', time: '18s', tag: 'Must Do' },
+          { section: 'General Intelligence & Reasoning', chapter: 'Coding-Decoding & Number Series', qs: 5, weight: '10.0%', time: '48s', tag: 'High ROI' },
+          { section: 'English Comprehension', chapter: 'Cloze Test & Vocabulary (Synonyms/Idioms)', qs: 11, weight: '22.0%', time: '24s', tag: 'Must Do' }
+        ],
+        questions: [
+          { qNo: 'Q.54', section: 'Quantitative Aptitude', topic: 'Trigonometry', diff: 'Easy', idealTime: '38s', trend: 'Repeated 11x in TCS Shifts', text: 'If secθ + tanθ = 5, find the value of sinθ in terms of rational fraction.' },
+          { qNo: 'Q.31', section: 'General Awareness', topic: 'Static GK • Dance', diff: 'Moderate', idealTime: '16s', trend: 'High-Frequency Sangeet Natak', text: 'Kelucharan Mohapatra is an internationally acclaimed exponent of which Indian classical dance form?' },
+          { qNo: 'Q.14', section: 'General Intelligence & Reasoning', topic: 'Number Series', diff: 'Hard', idealTime: '98s', trend: 'Time-Trap Pattern', text: 'Select the number that replaces (?) in the series: 17, 36, 111, 448, ?' },
+          { qNo: 'Q.88', section: 'English Comprehension', topic: 'Active / Passive Voice', diff: 'Easy', idealTime: '22s', trend: '100% Accuracy Zone', text: 'Convert into passive voice: "The committee has approved the revised railway blueprint."' }
+        ],
+        roadmap: [
+          { day: 'Day 1–2', focus: 'Advance Maths Core', tasks: 'Revise Trigonometry identities, Circle tangents & Algebra value-putting (14 marks block).' },
+          { day: 'Day 3–4', focus: 'TCS Static GK & Current Affairs', tasks: 'Memorize Classical Dances, Gharana musicians, Census 2011 & Padma Awards.' },
+          { day: 'Day 5–6', focus: 'English Cloze & Reasoning Speed', tasks: 'Practice 10 Cloze Tests + Coding-Decoding & Syllogism sets under 15-min timer.' },
+          { day: 'Day 7', focus: 'Full Mock & Skip-Rule Drill', tasks: 'Attempt full 100-Q paper applying the 45-second skip rule on twisted Number Series.' }
+        ]
+      },
+
+      SSC_CHSL: {
+        board: 'SSC',
+        shortName: 'SSC CHSL',
+        title: 'SSC CHSL (10+2) Tier-I Official PYQ Analysis',
+        shiftMeta: 'Shift-1 (09:00 AM – 10:00 AM) • 100 Questions • 60 Mins',
+        marking: '+2.0 / -0.50 • 60 Mins',
+        totalQsText: '100 Qs / 200 M',
+        schemeSub: '+2.0 Correct • -0.50 Negative • 60 Mins',
+        difficulty: 'Easy–Moderate (5.8/10)',
+        safeAttempts: 'Safe Attempts: 81–86 Qs (156+ Marks)',
+        highYield: '10 Chapters = 62%',
+        highYieldSub: 'Percentage/Profit-Loss, Spotting Error, Mirror Image',
+        timeTraps: '7 Questions',
+        timeTrapsSub: 'Skip-first: Calculative Simplification & Seating',
+        strategyTip: 'CHSL rewards ultra-high speed & accuracy (cutoffs reach 155+). Target 46+ in Reasoning & 45+ in English within 25 minutes combined.',
+        sections: [
+          { name: 'General Intelligence', qs: 25, marks: 50, easy: 18, mod: 5, hard: 2, color: '#6366f1' },
+          { name: 'General Awareness', qs: 25, marks: 50, easy: 10, mod: 10, hard: 5, color: '#f59e0b' },
+          { name: 'Quantitative Aptitude', qs: 25, marks: 50, easy: 13, mod: 9, hard: 3, color: '#10b981' },
+          { name: 'English Language', qs: 25, marks: 50, easy: 16, mod: 7, hard: 2, color: '#8b5cf6' }
+        ],
+        topics: [
+          { section: 'Quantitative Aptitude', chapter: 'Percentage, Profit & Loss, Discount', qs: 5, weight: '10.0%', time: '45s', tag: 'Must Do' },
+          { section: 'Quantitative Aptitude', chapter: 'Algebra & Trigonometry Basics', qs: 5, weight: '10.0%', time: '50s', tag: 'High ROI' },
+          { section: 'General Intelligence', chapter: 'Non-Verbal (Mirror/Paper Folding/Figure Series)', qs: 5, weight: '10.0%', time: '25s', tag: 'Must Do' },
+          { section: 'English Language', chapter: 'Spelling Correction & One-Word Substitution', qs: 6, weight: '12.0%', time: '20s', tag: 'Must Do' },
+          { section: 'General Awareness', chapter: 'Polity Articles & Sports Trophies', qs: 6, weight: '12.0%', time: '18s', tag: 'High ROI' }
+        ],
+        questions: [
+          { qNo: 'Q.61', section: 'Quantitative Aptitude', topic: 'Successive Discount', diff: 'Easy', idealTime: '35s', trend: 'Classic 10+2 Pattern', text: 'A shopkeeper offers two successive discounts of 15% and 20% on an article marked at ₹2,500. Find SP.' },
+          { qNo: 'Q.79', section: 'English Language', topic: 'Spelling Error', diff: 'Easy', idealTime: '15s', trend: 'Repeated Vocab', text: 'Select the INCORRECTLY spelt word: (a) Occurrence (b) Embarrassment (c) Accomodate (d) Millennium' }
+        ],
+        roadmap: [
+          { day: 'Day 1–2', focus: 'Arithmetic Speed Drills', tasks: 'Percentage, Ratio, Profit-Loss & SI/CI fractional shortcuts.' },
+          { day: 'Day 3–4', focus: 'English Vocab & Grammar', tasks: 'Top 300 Blackbook Idioms, One-Word Substitutions & Active-Passive rules.' },
+          { day: 'Day 5–7', focus: 'Polity, Sports & Full Mocks', tasks: 'Fundamental Rights/Duties + 3 full 60-min speed mocks.' }
+        ]
+      },
+
+      SSC_MTS: {
+        board: 'SSC',
+        shortName: 'SSC MTS',
+        title: 'SSC MTS & Havaldar Dual-Session PYQ Analysis',
+        shiftMeta: 'Session-I (Qualifying: 40 Qs) + Session-II (Merit Decider: 50 Qs)',
+        marking: 'Session-II: +3.0 / -1.0 • 45 Mins',
+        totalQsText: '90 Qs / 270 M',
+        schemeSub: 'Session-I: No Neg • Session-II: +3/-1 (Merit)',
+        difficulty: 'Moderate (6.1/10)',
+        safeAttempts: 'Session-II Safe: 42–45 / 50 Qs (124+ Marks)',
+        highYield: 'Session-II GA & English = 100% Merit',
+        highYieldSub: 'Static GK, Books/Authors, Cloze Test, Prepositions',
+        timeTraps: '4 Questions',
+        timeTrapsSub: 'Session-II Negative Marking (-1.0) on guesswork',
+        strategyTip: 'CRITICAL: Session-I (Maths & Reasoning) is qualifying only with NO negative marking. Final merit depends 100% on Session-II (GA + English, 150 Marks).',
+        sections: [
+          { name: 'Session-II: General Awareness (Merit)', qs: 25, marks: 75, easy: 9, mod: 11, hard: 5, color: '#f59e0b' },
+          { name: 'Session-II: English Language (Merit)', qs: 25, marks: 75, easy: 15, mod: 8, hard: 2, color: '#8b5cf6' },
+          { name: 'Session-I: Numerical Ability (Qualifying)', qs: 20, marks: 60, easy: 13, mod: 6, hard: 1, color: '#10b981' },
+          { name: 'Session-I: Reasoning Ability (Qualifying)', qs: 20, marks: 60, easy: 15, mod: 4, hard: 1, color: '#6366f1' }
+        ],
+        topics: [
+          { section: 'Session-II: General Awareness (Merit)', chapter: 'Art & Culture, Festivals & Autobiography Books', qs: 9, weight: '18.0% Merit', time: '20s', tag: 'Must Do' },
+          { section: 'Session-II: General Awareness (Merit)', chapter: 'Modern History & Constitutional Amendments', qs: 5, weight: '10.0% Merit', time: '22s', tag: 'High ROI' },
+          { section: 'Session-II: English Language (Merit)', chapter: 'Cloze Test (5 Qs) & Sentence Improvement', qs: 9, weight: '18.0% Merit', time: '32s', tag: 'Must Do' },
+          { section: 'Session-I: Numerical Ability (Qualifying)', chapter: 'Mensuration 2D/3D & Time-Work', qs: 6, weight: 'Qualifying', time: '55s', tag: 'High ROI' }
+        ],
+        questions: [
+          { qNo: 'S2-Q.12', section: 'Session-II: General Awareness (Merit)', topic: 'Books & Authors', diff: 'Moderate', idealTime: '18s', trend: 'MTS Signature Topic', text: '"Playing It My Way" is the famous autobiography of which Indian sportsperson?' },
+          { qNo: 'S2-Q.39', section: 'Session-II: English Language (Merit)', topic: 'Fixed Prepositions', diff: 'Easy', idealTime: '20s', trend: 'High Accuracy', text: 'Fill in the blank: "She is proficient _____ three foreign languages." (in / at / on / with)' }
+        ],
+        roadmap: [
+          { day: 'Day 1–3', focus: 'Merit Booster: Static GK & Books', tasks: 'Focus 70% study time on Session-II GA: Dances, Temples, Census & Sports.' },
+          { day: 'Day 4–6', focus: 'Merit Booster: English Cloze & Vocab', tasks: 'Daily 3 Cloze Tests + Prepositions + Idioms to minimize -1 negative marks.' },
+          { day: 'Day 7', focus: 'Qualifying + Merit Simulation', tasks: 'Practice 45m Session-I + 45m Session-II back-to-back stamina test.' }
+        ]
+      },
+
+      SSC_GD: {
+        board: 'SSC',
+        shortName: 'GD Constable',
+        title: 'SSC GD Constable (CAPFs, SSF, Rifleman) PYQ Analysis',
+        shiftMeta: 'Computer Based Exam • 80 Questions • 60 Mins',
+        marking: '+2.0 / -0.25 • 60 Mins',
+        totalQsText: '80 Qs / 160 M',
+        schemeSub: '+2.0 Correct • -0.25 Negative • 60 Mins',
+        difficulty: 'Easy–Moderate (5.4/10)',
+        safeAttempts: 'Safe Attempts: 68–73 / 80 Qs (135+ Marks)',
+        highYield: 'Elementary Maths & Hindi/Eng = 80 Marks',
+        highYieldSub: 'Mensuration, Profit-Loss, Vilom/Paryayvachi, Coding',
+        timeTraps: '5 Questions',
+        timeTrapsSub: 'Linear Seating Arrangement & Decimal Simplification',
+        strategyTip: 'With low negative marking (-0.25) and 80 questions in 60 mins, target 19/20 in Reasoning & Hindi/English to build a 75+ mark cushion.',
+        sections: [
+          { name: 'General Intelligence & Reasoning', qs: 20, marks: 40, easy: 15, mod: 4, hard: 1, color: '#6366f1' },
+          { name: 'General Knowledge & Awareness', qs: 20, marks: 40, easy: 9, mod: 8, hard: 3, color: '#f59e0b' },
+          { name: 'Elementary Mathematics', qs: 20, marks: 40, easy: 12, mod: 6, hard: 2, color: '#10b981' },
+          { name: 'English / Hindi Language', qs: 20, marks: 40, easy: 15, mod: 4, hard: 1, color: '#8b5cf6' }
+        ],
+        topics: [
+          { section: 'Elementary Mathematics', chapter: 'Mensuration (Cylinder, Cone, Sphere Formulas)', qs: 3, weight: '7.5%', time: '48s', tag: 'Must Do' },
+          { section: 'Elementary Mathematics', chapter: 'Percentage, Ratio & Time-Speed-Distance', qs: 6, weight: '15.0%', time: '42s', tag: 'Must Do' },
+          { section: 'English / Hindi Language', chapter: 'गद्यांश (Cloze Test) & पर्यायवाची / विलोम शब्द', qs: 9, weight: '22.5%', time: '22s', tag: 'Must Do' },
+          { section: 'General Intelligence & Reasoning', chapter: 'Seating Arrangement & Dictionary Order', qs: 4, weight: '10.0%', time: '55s', tag: 'High ROI' }
+        ],
+        questions: [
+          { qNo: 'Q.47', section: 'Elementary Mathematics', topic: 'Mensuration 3D', diff: 'Easy', idealTime: '40s', trend: 'Formula Direct', text: 'Find the curved surface area of a right circular cone of radius 7 cm and slant height 10 cm.' },
+          { qNo: 'Q.68', section: 'English / Hindi Language', topic: 'मुहावरे / Idioms', diff: 'Easy', idealTime: '15s', trend: '100% Scoring', text: '"अंधे की लकड़ी" मुहावरे का सही अर्थ चुनिए: (a) एकमात्र सहारा (b) कमजोर व्यक्ति (c) स्पष्ट दिखना' }
+        ],
+        roadmap: [
+          { day: 'Day 1–2', focus: 'Mensuration & Arithmetic Basics', tasks: 'Memorize all 2D/3D volume & surface area formulas + Percentage/Ratio drills.' },
+          { day: 'Day 3–5', focus: 'Hindi/English & Reasoning 38/40 Target', tasks: 'Practice Muhavare, Vilom, Vartani Shuddhi + Seating Arrangement.' },
+          { day: 'Day 6–7', focus: 'Static GK & Speed Mocks', tasks: 'Folk Dances, Five-Year Plans, Sports Terms + 3 timed 60-min papers.' }
+        ]
+      },
+
+      SSC_CPO: {
+        board: 'SSC',
+        shortName: 'SSC CPO (SI)',
+        title: 'SSC CPO (Sub-Inspector in Delhi Police & CAPFs) PYQ Analysis',
+        shiftMeta: 'Paper-I • 200 Questions • 200 Marks • 120 Mins',
+        marking: '+1.0 / -0.25 • 120 Mins',
+        totalQsText: '200 Qs / 200 M',
+        schemeSub: '+1.0 Correct • -0.25 Negative • 120 Mins',
+        difficulty: 'Moderate–Hard (6.8/10)',
+        safeAttempts: 'Safe Attempts: 145–155 / 200 Qs (138+ Marks)',
+        highYield: '50-Q English + 50-Q Reasoning = 100 Marks',
+        highYieldSub: 'Reading Comprehension, Cloze Test, Geometry, DI',
+        timeTraps: '16 Questions',
+        timeTrapsSub: 'Calculative 5-Question DI Sets & Mensuration',
+        strategyTip: 'CPO Paper-I has 200 questions in 120 mins (36 sec/question). Maintain strict 18-min cap on GA and 28-min cap on English to save 45+ mins for Quant.',
+        sections: [
+          { name: 'General Intelligence & Reasoning', qs: 50, marks: 50, easy: 32, mod: 14, hard: 4, color: '#6366f1' },
+          { name: 'General Knowledge & Awareness', qs: 50, marks: 50, easy: 18, mod: 22, hard: 10, color: '#f59e0b' },
+          { name: 'Quantitative Aptitude', qs: 50, marks: 50, easy: 22, mod: 20, hard: 8, color: '#10b981' },
+          { name: 'English Comprehension', qs: 50, marks: 50, easy: 30, mod: 15, hard: 5, color: '#8b5cf6' }
+        ],
+        topics: [
+          { section: 'English Comprehension', chapter: 'Reading Comprehension & Cloze Test (15 Qs)', qs: 15, weight: '7.5%', time: '38s', tag: 'Must Do' },
+          { section: 'Quantitative Aptitude', chapter: 'Geometry, Trigonometry & Mensuration', qs: 14, weight: '7.0%', time: '58s', tag: 'High ROI' },
+          { section: 'Quantitative Aptitude', chapter: 'Data Interpretation (2–3 Sets)', qs: 8, weight: '4.0%', time: '85s', tag: 'Time Consuming' },
+          { section: 'General Intelligence & Reasoning', chapter: 'Syllogism, Blood Relation & Number Analogy', qs: 15, weight: '7.5%', time: '36s', tag: 'Must Do' }
+        ],
+        questions: [
+          { qNo: 'Q.118', section: 'Quantitative Aptitude', topic: 'Circle Geometry', diff: 'Moderate', idealTime: '52s', trend: 'CPO Favorite', text: 'Two chords AB and CD of a circle intersect internally at P. If AP=6cm, PB=4cm, CP=8cm, find PD.' },
+          { qNo: 'Q.176', section: 'English Comprehension', topic: 'Idioms & Phrases', diff: 'Easy', idealTime: '18s', trend: 'High Scoring', text: 'Select the most appropriate meaning of the idiom: "To bite the bullet".' }
+        ],
+        roadmap: [
+          { day: 'Day 1–2', focus: '50-Mark English Stamina', tasks: 'Practice 2 RCs + 2 Cloze Tests + 30 Idioms/One-word daily.' },
+          { day: 'Day 3–5', focus: 'Quant Advance + Arithmetic', tasks: 'Circle/Triangle theorems, Trig identities & Ratio-based DI calculations.' },
+          { day: 'Day 6–7', focus: '120-Min Endurance Mocks', tasks: 'Full 200-Q mock tests with strict sectional time checkpoints.' }
+        ]
+      },
+
+      SSC_JE: {
+        board: 'SSC',
+        shortName: 'SSC JE',
+        title: 'SSC Junior Engineer (Civil / Mech / Elec) Paper-I PYQ Analysis',
+        shiftMeta: 'Paper-I CBT • 200 Questions • 200 Marks • 120 Mins',
+        marking: '+1.0 / -0.25 • 120 Mins',
+        totalQsText: '200 Qs / 200 M',
+        schemeSub: '+1.0 Correct • -0.25 Negative • 120 Mins',
+        difficulty: 'Moderate (6.5/10)',
+        safeAttempts: 'Safe Attempts: 142–152 / 200 Qs (132+ Marks)',
+        highYield: 'General Engineering (100 Qs) + Reasoning (50 Qs)',
+        highYieldSub: 'RCC/Soil/Fluid Mech (CE), Thermodynamics (ME), Network/Machines (EE)',
+        timeTraps: '14 Questions',
+        timeTrapsSub: 'Multi-step Numericals in Strength of Materials & Circuits',
+        strategyTip: 'Scoring 44+ in Reasoning (50 Qs) and 72+ in Technical Engineering (100 Qs) guarantees Paper-I qualification regardless of tough General Awareness shifts.',
+        sections: [
+          { name: 'General Engineering (Technical)', qs: 100, marks: 100, easy: 48, mod: 38, hard: 14, color: '#10b981' },
+          { name: 'General Intelligence & Reasoning', qs: 50, marks: 50, easy: 35, mod: 12, hard: 3, color: '#6366f1' },
+          { name: 'General Awareness & Science', qs: 50, marks: 50, easy: 18, mod: 21, hard: 11, color: '#f59e0b' }
+        ],
+        topics: [
+          { section: 'General Engineering (Technical)', chapter: 'IS Code Provisions & Standard Empirical Formulas', qs: 28, weight: '14.0%', time: '24s', tag: 'Must Do' },
+          { section: 'General Engineering (Technical)', chapter: 'Core Subject Theory (Fluid/Thermo/Machines)', qs: 46, weight: '23.0%', time: '32s', tag: 'High ROI' },
+          { section: 'General Engineering (Technical)', chapter: 'Design & Circuit Numericals', qs: 26, weight: '13.0%', time: '78s', tag: 'Time Consuming' },
+          { section: 'General Intelligence & Reasoning', chapter: 'Alphabet Series, Direction, Mirror & Syllogism', qs: 24, weight: '12.0%', time: '30s', tag: 'Must Do' }
+        ],
+        questions: [
+          { qNo: 'Q.112', section: 'General Engineering (Technical)', topic: 'Fluid Mechanics / Machines', diff: 'Easy', idealTime: '25s', trend: 'Direct Formula/Concept', text: 'Reynolds number for laminar flow through a circular pipe is always less than which critical value?' },
+          { qNo: 'Q.18', section: 'General Intelligence & Reasoning', topic: 'Letter Analogy', diff: 'Easy', idealTime: '28s', trend: '45+ Score Booster', text: 'Complete the analogy: VOLT : POTENTIAL :: OHM : ?' }
+        ],
+        roadmap: [
+          { day: 'Day 1–3', focus: 'Technical Short Notes & IS Codes', tasks: 'Revise top 5 scoring technical subjects + direct formula handbook.' },
+          { day: 'Day 4–5', focus: 'Reasoning 45/50 Speed Drill', tasks: 'Practice 50-question SSC JE Reasoning sets in under 35 minutes.' },
+          { day: 'Day 6–7', focus: 'General Science & Full 200-Q Mock', tasks: 'Revise Physics/Chemistry NCERT basics + 1 full 2-hour CBT simulation.' }
+        ]
+      },
+
+      SSC_STENO: {
+        board: 'SSC',
+        shortName: 'Stenographer',
+        title: 'SSC Stenographer (Grade C & D) Official PYQ Analysis',
+        shiftMeta: 'Computer Based Test • 200 Questions • ZERO Maths • 120 Mins',
+        marking: '+1.0 / -0.25 • 120 Mins',
+        totalQsText: '200 Qs / 200 M',
+        schemeSub: '+1.0 Correct • -0.25 Negative • No Quantitative Aptitude',
+        difficulty: 'Moderate (6.2/10)',
+        safeAttempts: 'Safe Attempts: 152–162 / 200 Qs (145+ Marks)',
+        highYield: 'English Language & Comprehension = 50% (100 Qs)',
+        highYieldSub: 'Active/Passive (10Q), Direct/Indirect Narration (10Q), RC/Cloze (25Q)',
+        timeTraps: '11 Questions',
+        timeTrapsSub: 'Inference-based Reading Comprehension & Twisted Series',
+        strategyTip: 'NO MATHS! English alone carries 100 marks (50% weightage). Active/Passive Voice + Direct/Indirect Narration together give 20 nearly free marks.',
+        sections: [
+          { name: 'English Language & Comprehension', qs: 100, marks: 100, easy: 56, mod: 32, hard: 12, color: '#8b5cf6' },
+          { name: 'General Intelligence & Reasoning', qs: 50, marks: 50, easy: 34, mod: 12, hard: 4, color: '#6366f1' },
+          { name: 'General Awareness', qs: 50, marks: 50, easy: 18, mod: 22, hard: 10, color: '#f59e0b' }
+        ],
+        topics: [
+          { section: 'English Language & Comprehension', chapter: 'Active/Passive Voice & Direct/Indirect Narration', qs: 20, weight: '10.0%', time: '26s', tag: 'Must Do' },
+          { section: 'English Language & Comprehension', chapter: 'Reading Comprehension (2 Passages) & Cloze Test (2 Sets)', qs: 25, weight: '12.5%', time: '45s', tag: 'Must Do' },
+          { section: 'English Language & Comprehension', chapter: 'Error Spotting, Para Jumbles (PQRS) & Fillers', qs: 25, weight: '12.5%', time: '32s', tag: 'High ROI' },
+          { section: 'General Intelligence & Reasoning', chapter: 'Syllogism, Inequality, Coding & Non-Verbal', qs: 22, weight: '11.0%', time: '34s', tag: 'High ROI' }
+        ],
+        questions: [
+          { qNo: 'Q.105', section: 'English Language & Comprehension', topic: 'Direct / Indirect Narration', diff: 'Easy', idealTime: '22s', trend: '10 Qs Guaranteed', text: 'Change into Indirect Speech: He said to me, "Have you completed the shorthand transcription?"' },
+          { qNo: 'Q.142', section: 'English Language & Comprehension', topic: 'Para Jumbles (PQRS)', diff: 'Moderate', idealTime: '48s', trend: 'Elimination Trick', text: 'Arrange sentences P, Q, R, S into a coherent paragraph on renewable energy storage.' }
+        ],
+        roadmap: [
+          { day: 'Day 1–3', focus: 'Voice, Narration & Grammar Rules', tasks: 'Master all tense/imperative rules for 20/20 in Voice & Narration + 120 Grammar Rules.' },
+          { day: 'Day 4–5', focus: 'RC & Cloze Comprehension Stamina', tasks: 'Solve 4 RCs + 4 Cloze Tests daily to build reading speed.' },
+          { day: 'Day 6–7', focus: 'Reasoning 46+ & Static GK', tasks: 'Practice Reasoning speed sets + Music/Dance/Awards static notes.' }
+        ]
+      },
+
+      SSC_JHT: {
+        board: 'SSC',
+        shortName: 'Jr. Hindi Translator',
+        title: 'SSC Junior Hindi Translator (JHT / SHT) Paper-I PYQ Analysis',
+        shiftMeta: 'Paper-I Objective CBT • 100 Hindi + 100 English • 120 Mins',
+        marking: '+1.0 / -0.25 • 120 Mins',
+        totalQsText: '200 Qs / 200 M',
+        schemeSub: '+1.0 Correct • -0.25 Negative • Bilingual Mastery',
+        difficulty: 'Moderate–Hard (6.9/10)',
+        safeAttempts: 'Safe Attempts: 158–168 / 200 Qs (150+ Marks)',
+        highYield: 'प्रशासनिक पारिभाषिक शब्दावली & Hindi-English Idioms',
+        highYieldSub: 'संधि/समास, तत्सम-तद्भव, Administrative Glossary, Cloze Test',
+        timeTraps: '12 Questions',
+        timeTrapsSub: 'Subtle Nuance Synonyms & Literary Hindi Passages',
+        strategyTip: 'Paper-I tests pure bilingual command (100 Hindi + 100 English). Administrative Glossary (प्रशासनिक शब्दावली) alone accounts for 18–22 direct questions.',
+        sections: [
+          { name: 'सामान्य हिन्दी (General Hindi)', qs: 100, marks: 100, easy: 52, mod: 34, hard: 14, color: '#f59e0b' },
+          { name: 'General English', qs: 100, marks: 100, easy: 50, mod: 36, hard: 14, color: '#6366f1' }
+        ],
+        topics: [
+          { section: 'सामान्य हिन्दी (General Hindi)', chapter: 'प्रशासनिक एवं विधिक पारिभाषिक शब्दावली', qs: 14, weight: '7.0%', time: '18s', tag: 'Must Do' },
+          { section: 'सामान्य हिन्दी (General Hindi)', chapter: 'संधि, समास, उपसर्ग-प्रत्यय एवं वाक्य शुद्धि', qs: 26, weight: '13.0%', time: '28s', tag: 'Must Do' },
+          { section: 'General English', chapter: 'Administrative Translation Terms & Phrasal Verbs', qs: 16, weight: '8.0%', time: '24s', tag: 'High ROI' },
+          { section: 'General English', chapter: 'Reading Comprehension, Cloze & Error Detection', qs: 35, weight: '17.5%', time: '38s', tag: 'Must Do' }
+        ],
+        questions: [
+          { qNo: 'Q.19', section: 'सामान्य हिन्दी (General Hindi)', topic: 'प्रशासनिक शब्दावली', diff: 'Easy', idealTime: '15s', trend: 'Rajbhasha Core', text: '"Gazette Notification" का सटीक हिन्दी प्रशासनिक अनुवाद क्या है? (राजपत्र अधिसूचना)' },
+          { qNo: 'Q.134', section: 'General English', topic: 'Phrasal Verbs', diff: 'Moderate', idealTime: '26s', trend: 'JHT Pattern', text: 'Choose the right phrasal verb: "The translator was asked to _____ the official circular into Hindi."' }
+        ],
+        roadmap: [
+          { day: 'Day 1–3', focus: 'राजभाषा प्रशासनिक शब्दावली', tasks: 'Memorize 500 official Ministry/Legal Hindi-English administrative terms.' },
+          { day: 'Day 4–5', focus: 'हिन्दी व्याकरण (संधि, समास, रस-छंद)', tasks: 'Practice Hindi Vartani, Paryayvachi & Vakya Shuddhi.' },
+          { day: 'Day 6–7', focus: 'English Grammar, Phrasal Verbs & Mocks', tasks: 'Solve 2 full 200-Q JHT Paper-I simulations.' }
+        ]
+      },
+
+      SSC_SEL_POST: {
+        board: 'SSC',
+        shortName: 'Selection Post',
+        title: 'SSC Selection Post (Matric / Higher Sec / Graduation) PYQ Analysis',
+        shiftMeta: 'Computer Based Exam • 100 Questions • 200 Marks • 60 Mins',
+        marking: '+2.0 / -0.50 • 60 Mins',
+        totalQsText: '100 Qs / 200 M',
+        schemeSub: '+2.0 Correct • -0.50 Negative • 60 Mins',
+        difficulty: 'Moderate–Hard (6.7/10)',
+        safeAttempts: 'Safe Attempts: 74–80 / 100 Qs (142+ Marks)',
+        highYield: 'Reasoning + English = 50 Questions (100 Marks)',
+        highYieldSub: 'Statement-Conclusion, Cloze Test, Ratio/Percentage, Current Affairs',
+        timeTraps: '10 Questions',
+        timeTrapsSub: 'Deep Statement-Based GA & Lengthy Arithmetic',
+        strategyTip: 'Selection Post Graduation-level papers feature statement-based GA questions similar to CGL Tier-II. Avoid blind guessing due to -0.50 negative marking.',
+        sections: [
+          { name: 'General Intelligence', qs: 25, marks: 50, easy: 15, mod: 8, hard: 2, color: '#6366f1' },
+          { name: 'General Awareness', qs: 25, marks: 50, easy: 8, mod: 11, hard: 6, color: '#f59e0b' },
+          { name: 'Quantitative Aptitude', qs: 25, marks: 50, easy: 11, mod: 10, hard: 4, color: '#10b981' },
+          { name: 'English Language', qs: 25, marks: 50, easy: 14, mod: 9, hard: 2, color: '#8b5cf6' }
+        ],
+        topics: [
+          { section: 'General Intelligence', chapter: 'Coding-Decoding, Syllogism & Blood Relations', qs: 9, weight: '18.0%', time: '42s', tag: 'Must Do' },
+          { section: 'English Language', chapter: 'Vocabulary, Cloze Test & Active/Passive', qs: 14, weight: '28.0%', time: '26s', tag: 'Must Do' },
+          { section: 'Quantitative Aptitude', chapter: 'Percentage, Profit-Loss, Mensuration & DI', qs: 12, weight: '24.0%', time: '62s', tag: 'High ROI' },
+          { section: 'General Awareness', chapter: 'Multi-Statement History, Polity & Schemes', qs: 8, weight: '16.0%', time: '35s', tag: 'Time Consuming' }
+        ],
+        questions: [
+          { qNo: 'Q.41', section: 'General Awareness', topic: 'Polity • Statement Type', diff: 'Hard', idealTime: '42s', trend: 'Eduquity/TCS New Pattern', text: 'Consider the following two statements regarding Money Bills under Article 110 and identify the correct option.' },
+          { qNo: 'Q.83', section: 'English Language', topic: 'One-Word Substitution', diff: 'Easy', idealTime: '18s', trend: 'High Accuracy', text: 'A person who compiles dictionaries is called: (Lexicographer).' }
+        ],
+        roadmap: [
+          { day: 'Day 1–2', focus: 'English & Reasoning 90+ Target', tasks: 'Master Vocabulary, Cloze Tests & Syllogism/Coding.' },
+          { day: 'Day 3–5', focus: 'Arithmetic & Mensuration', tasks: 'Percentage, Ratio, SI/CI & 3D Mensuration formulas.' },
+          { day: 'Day 6–7', focus: 'NCERT Polity/History & Full Mocks', tasks: 'Read NCERT Class 9–10 Polity/History summaries + 2 full mocks.' }
+        ]
+      },
+
+      // ---------------------- 7 RRB EXAMS ----------------------
+      RRB_NTPC_UG: {
+        board: 'RRB',
+        shortName: 'NTPC (UG CBT)',
+        title: 'RRB NTPC Under Graduate (12th Level) CBT-1 PYQ Analysis',
+        shiftMeta: '10+2 Posts (Jr. Clerk, Accounts Clerk, Trains Clerk) • 100 Qs • 90 Mins',
+        marking: '+1.0 / -0.33 • 90 Mins',
+        totalQsText: '100 Qs / 100 M',
+        schemeSub: '+1.0 Correct • -1/3 Negative • 90 Mins',
+        difficulty: 'Easy–Moderate (5.9/10)',
+        safeAttempts: 'Safe Attempts: 78–84 / 100 Qs (75+ Raw Marks)',
+        highYield: 'General Awareness (40 Qs) + Reasoning (30 Qs)',
+        highYieldSub: 'Railway GK, Static GK, Number System, Coding, Syllogism',
+        timeTraps: '7 Questions',
+        timeTrapsSub: 'Linear/Circular Seating Puzzles & Prime Factorization',
+        strategyTip: 'With 90 minutes for 100 questions (54 sec/Q), time pressure is lower than SSC. Guard against the -1/3 negative marking in the 40-question GA section.',
+        sections: [
+          { name: 'General Awareness', qs: 40, marks: 40, easy: 16, mod: 17, hard: 7, color: '#f59e0b' },
+          { name: 'Mathematics', qs: 30, marks: 30, easy: 17, mod: 10, hard: 3, color: '#10b981' },
+          { name: 'General Intelligence & Reasoning', qs: 30, marks: 30, easy: 19, mod: 9, hard: 2, color: '#6366f1' }
+        ],
+        topics: [
+          { section: 'General Awareness', chapter: 'Static GK, Indian Railways, UNESCO Sites & Awards', qs: 14, weight: '14.0%', time: '20s', tag: 'Must Do' },
+          { section: 'General Awareness', chapter: 'General Science (NCERT Class 9–10) & Computer Basics', qs: 10, weight: '10.0%', time: '22s', tag: 'Must Do' },
+          { section: 'Mathematics', chapter: 'Number System, Simplification, LCM-HCF & Percentage', qs: 11, weight: '11.0%', time: '48s', tag: 'Must Do' },
+          { section: 'General Intelligence & Reasoning', chapter: 'Statement-Conclusion, Venn Diagram & Coding', qs: 12, weight: '12.0%', time: '44s', tag: 'High ROI' }
+        ],
+        questions: [
+          { qNo: 'Q.19', section: 'General Awareness', topic: 'Computer & IT Basics', diff: 'Easy', idealTime: '16s', trend: 'RRB NTPC Favorite', text: 'Which protocol is primarily used for secure hypertext transfer over the World Wide Web? (HTTPS)' },
+          { qNo: 'Q.52', section: 'Mathematics', topic: 'LCM & HCF', diff: 'Easy', idealTime: '42s', trend: 'High Frequency', text: 'The HCF and LCM of two numbers are 12 and 336 respectively. If one number is 84, find the other.' }
+        ],
+        roadmap: [
+          { day: 'Day 1–3', focus: '40-Mark General Awareness Core', tasks: 'Revise NCERT Science, Computer Abbreviations, ISRO/DRDO & Indian Railways facts.' },
+          { day: 'Day 4–5', focus: 'Arithmetic & Number System', tasks: 'Simplification, BODMAS, Ratio, Profit-Loss & Time-Work drills.' },
+          { day: 'Day 6–7', focus: 'Analytical Reasoning & 90-Min Mocks', tasks: 'Statement-Assumption, Syllogism & 2 full 100-Q CBT mocks.' }
+        ]
+      },
+
+      RRB_NTPC_GRAD: {
+        board: 'RRB',
+        shortName: 'NTPC (Grad CBT)',
+        title: 'RRB NTPC Graduate Level (Station Master, Goods Train Mgr) CBT PYQ',
+        shiftMeta: 'Graduate CBT-1 / CBT-2 Blueprint • High Competition • 90 Mins',
+        marking: '+1.0 / -0.33 • 90 Mins',
+        totalQsText: '100 Qs / 100 M',
+        schemeSub: '+1.0 Correct • -1/3 Negative • 90 Mins (CBT-2: 120 Qs)',
+        difficulty: 'Moderate–Hard (6.8/10)',
+        safeAttempts: 'Safe Attempts: 76–82 / 100 Qs (74+ Raw Marks)',
+        highYield: 'Statistics, Advance Maths & Multi-Statement GA',
+        highYieldSub: 'Mean-Median-Mode, Trigonometry, Modern History, Current Affairs',
+        timeTraps: '11 Questions',
+        timeTrapsSub: '8-Person Floor/Box Puzzles & Standard Deviation Numericals',
+        strategyTip: 'Graduate NTPC includes Statistics (Mean, Median, Mode, Variance) and tougher seating puzzles than UG NTPC. Master Statistics for 2–3 quick marks.',
+        sections: [
+          { name: 'General Awareness', qs: 40, marks: 40, easy: 13, mod: 18, hard: 9, color: '#f59e0b' },
+          { name: 'Mathematics', qs: 30, marks: 30, easy: 13, mod: 12, hard: 5, color: '#10b981' },
+          { name: 'General Intelligence & Reasoning', qs: 30, marks: 30, easy: 16, mod: 10, hard: 4, color: '#6366f1' }
+        ],
+        topics: [
+          { section: 'Mathematics', chapter: 'Elementary Statistics (Mean, Median, Mode, Range)', qs: 3, weight: '3.0%', time: '40s', tag: 'Must Do' },
+          { section: 'Mathematics', chapter: 'Trigonometry, Mensuration & Time-Speed-Distance', qs: 9, weight: '9.0%', time: '64s', tag: 'High ROI' },
+          { section: 'General Awareness', chapter: 'Modern History (1857–1947), Polity & Economy', qs: 14, weight: '14.0%', time: '24s', tag: 'Must Do' },
+          { section: 'General Intelligence & Reasoning', chapter: 'Seating Arrangement & Data Sufficiency', qs: 7, weight: '7.0%', time: '88s', tag: 'Time Consuming' }
+        ],
+        questions: [
+          { qNo: 'Q.64', section: 'Mathematics', topic: 'Elementary Statistics', diff: 'Easy', idealTime: '32s', trend: 'RRB Graduate Signature', text: 'If the Mean of a distribution is 24 and Median is 26, calculate the Mode using the empirical relation.' },
+          { qNo: 'Q.27', section: 'General Awareness', topic: 'Modern Indian History', diff: 'Moderate', idealTime: '22s', trend: 'Repeated Concept', text: 'Which Viceroy announced the Partition of Bengal in 1905, triggering the Swadeshi Movement?' }
+        ],
+        roadmap: [
+          { day: 'Day 1–2', focus: 'Statistics & Advance Maths', tasks: 'Empirical formula (Mode = 3 Median - 2 Mean), Variance, Trig & Mensuration.' },
+          { day: 'Day 3–5', focus: 'History, Polity & Science Depth', tasks: 'Freedom Struggle timeline, Constitutional Articles & NCERT Biology/Physics.' },
+          { day: 'Day 6–7', focus: 'Puzzles, Data Sufficiency & CBT Mock', tasks: 'Practice 15 RRB Seating/Floor puzzles + full 90-min simulation.' }
+        ]
+      },
+
+      RRB_ALP: {
+        board: 'RRB',
+        shortName: 'RRB ALP',
+        title: 'RRB Assistant Loco Pilot (ALP) CBT-1 Official PYQ Analysis',
+        shiftMeta: 'CBT-1 Screening • 75 Questions • 60 Mins (48 sec/Q)',
+        marking: '+1.0 / -0.33 • 60 Mins',
+        totalQsText: '75 Qs / 75 M',
+        schemeSub: '+1.0 Correct • -1/3 Negative • 60 Mins',
+        difficulty: 'Moderate (6.3/10)',
+        safeAttempts: 'Safe Attempts: 56–62 / 75 Qs (52+ Raw Marks)',
+        highYield: 'General Science (20 Qs) + Reasoning (25 Qs) = 60%',
+        highYieldSub: 'Physics Numericals (Electricity/Optics), Chemical Reactions, Series',
+        timeTraps: '8 Questions',
+        timeTrapsSub: 'Multi-step Physics Power/Resistance & Age-Ratio word problems',
+        strategyTip: 'ALP CBT-1 has 20 General Science questions (mostly Class 10 NCERT Physics & Chemistry numericals) and only 10 GA questions. Prioritize Science & Reasoning!',
+        sections: [
+          { name: 'General Intelligence & Reasoning', qs: 25, marks: 25, easy: 15, mod: 8, hard: 2, color: '#6366f1' },
+          { name: 'Mathematics', qs: 20, marks: 20, easy: 10, mod: 7, hard: 3, color: '#10b981' },
+          { name: 'General Science (NCERT 10th)', qs: 20, marks: 20, easy: 8, mod: 9, hard: 3, color: '#06b6d4' },
+          { name: 'General Awareness & Current Affairs', qs: 10, marks: 10, easy: 4, mod: 4, hard: 2, color: '#f59e0b' }
+        ],
+        topics: [
+          { section: 'General Science (NCERT 10th)', chapter: 'Physics: Electricity, Ohm’s Law, Mirror/Lens Formula', qs: 8, weight: '10.7%', time: '52s', tag: 'Must Do' },
+          { section: 'General Science (NCERT 10th)', chapter: 'Chemistry: Periodic Table, Acids-Bases & Balancing', qs: 7, weight: '9.3%', time: '32s', tag: 'Must Do' },
+          { section: 'General Intelligence & Reasoning', chapter: 'Statement-Course of Action, Syllogism & Analogy', qs: 11, weight: '14.7%', time: '44s', tag: 'High ROI' },
+          { section: 'Mathematics', chapter: 'Pipe-Cistern, Time-Work, Simplification & Ratio', qs: 9, weight: '12.0%', time: '54s', tag: 'High ROI' }
+        ],
+        questions: [
+          { qNo: 'Q.48', section: 'General Science (NCERT 10th)', topic: 'Electricity Numerical', diff: 'Moderate', idealTime: '48s', trend: 'ALP Signature Q', text: 'An electric bulb of 100W is used for 6 hours per day. Calculate the energy consumed in kWh in 30 days.' },
+          { qNo: 'Q.55', section: 'General Science (NCERT 10th)', topic: 'Periodic Table', diff: 'Easy', idealTime: '20s', trend: 'NCERT Line-by-Line', text: 'Which group in the Modern Periodic Table contains inert/noble gases with completely filled valence shells?' }
+        ],
+        roadmap: [
+          { day: 'Day 1–3', focus: 'NCERT Class 10 Physics & Chemistry', tasks: 'Solve 50 numericals on V=IR, P=VI, Lens/Mirror magnification & Chemical equations.' },
+          { day: 'Day 4–5', focus: 'Reasoning 22/25 Target', tasks: 'Logical Reasoning (Arguments/Assumptions), Venn Diagrams & Mirror Images.' },
+          { day: 'Day 6–7', focus: 'Arithmetic Speed & 60-Min Mocks', tasks: 'Simplification, Time-Work & 3 full 75-question ALP CBT-1 simulations.' }
+        ]
+      },
+
+      RRB_TECH: {
+        board: 'RRB',
+        shortName: 'RRB Technician',
+        title: 'RRB Technician (Grade-I Signal & Grade-III) Single CBT PYQ Analysis',
+        shiftMeta: 'Single-Stage Merit CBT • 100 Questions • 90 Mins',
+        marking: '+1.0 / -0.33 • 90 Mins',
+        totalQsText: '100 Qs / 100 M',
+        schemeSub: '+1.0 Correct • -1/3 Negative • Single-Stage Merit',
+        difficulty: 'Moderate–Hard (6.7/10)',
+        safeAttempts: 'Safe Attempts: 74–80 / 100 Qs (71+ Raw Marks)',
+        highYield: 'Basic Science & Engg (35Q Gr-I) / Gen Science (40Q Gr-III)',
+        highYieldSub: 'Basic Electricity, Electronics, Mechanics, Computer Architecture',
+        timeTraps: '12 Questions',
+        timeTrapsSub: 'Circuit Equivalent Resistance & Digital Logic Gate Truth Tables',
+        strategyTip: 'Since Technician has a SINGLE CBT for final merit (no CBT-2), Basic Science & Engineering (Gr-I) or 40-mark General Science (Gr-III) decides selection.',
+        sections: [
+          { name: 'Basic Science & Engineering / Gen Science', qs: 35, marks: 35, easy: 14, mod: 14, hard: 7, color: '#06b6d4' },
+          { name: 'General Intelligence & Reasoning', qs: 25, marks: 25, easy: 16, mod: 7, hard: 2, color: '#6366f1' },
+          { name: 'Basics of Computers & Applications', qs: 20, marks: 20, easy: 11, mod: 7, hard: 2, color: '#8b5cf6' },
+          { name: 'Mathematics & General Awareness', qs: 20, marks: 20, easy: 10, mod: 7, hard: 3, color: '#10b981' }
+        ],
+        topics: [
+          { section: 'Basic Science & Engineering / Gen Science', chapter: 'Basic Electricity, Magnetism, Semiconductors & Sensors', qs: 18, weight: '18.0%', time: '54s', tag: 'Must Do' },
+          { section: 'Basic Science & Engineering / Gen Science', chapter: 'Units, Measurements, Mass-Weight-Density & Levers', qs: 10, weight: '10.0%', time: '38s', tag: 'Must Do' },
+          { section: 'Basics of Computers & Applications', chapter: 'Computer Architecture, OS, DBMS, Networking & MS Office', qs: 20, weight: '20.0%', time: '25s', tag: 'High ROI' },
+          { section: 'General Intelligence & Reasoning', chapter: 'Coding-Decoding, Data Sufficiency & Syllogism', qs: 14, weight: '14.0%', time: '42s', tag: 'High ROI' }
+        ],
+        questions: [
+          { qNo: 'Q.68', section: 'Basic Science & Engineering / Gen Science', topic: 'Semiconductors & Electronics', diff: 'Moderate', idealTime: '44s', trend: 'Technician Gr-I Core', text: 'In a P-N junction diode under forward bias, what happens to the width of the depletion layer?' },
+          { qNo: 'Q.89', section: 'Basics of Computers & Applications', topic: 'Networking & OSI', diff: 'Easy', idealTime: '20s', trend: '20-Mark Block', text: 'Which layer of the OSI model is responsible for logical addressing (IP) and packet routing?' }
+        ],
+        roadmap: [
+          { day: 'Day 1–3', focus: 'Basic Science, Electricity & Electronics', tasks: 'Master Units/Measurements, Work-Power-Energy, Semiconductors & Logic Gates.' },
+          { day: 'Day 4–5', focus: '20-Mark Computer Fundamentals', tasks: 'Memory hierarchy, Linux/Windows OS, Networking protocols & MS Excel shortcuts.' },
+          { day: 'Day 6–7', focus: 'Reasoning Speed & Single-CBT Mock', tasks: 'Full 100-Q single-stage merit simulation with strict -1/3 negative control.' }
+        ]
+      },
+
+      RRB_JE: {
+        board: 'RRB',
+        shortName: 'RRB JE',
+        title: 'RRB Junior Engineer (CBT-1 & Technical Blueprint) PYQ Analysis',
+        shiftMeta: 'CBT-1 (100 Qs / 90 Mins) • Pathway to 150-Q CBT-2 Technical',
+        marking: '+1.0 / -0.33 • 90 Mins',
+        totalQsText: '100 Qs / 100 M',
+        schemeSub: '+1.0 Correct • -1/3 Negative • 90 Mins',
+        difficulty: 'Moderate (6.2/10)',
+        safeAttempts: 'Safe Attempts: 76–82 / 100 Qs (73+ Raw Marks)',
+        highYield: 'General Science (30 Qs) + Mathematics (30 Qs) = 60%',
+        highYieldSub: 'NCERT Physics/Chemistry/Bio (30Q), Arithmetic/Mensuration (30Q)',
+        timeTraps: '8 Questions',
+        timeTrapsSub: 'Chemical Reaction Balancing & Multi-Step Percentage-Ratio',
+        strategyTip: 'RRB JE CBT-1 is completely non-technical: Science (30) + Maths (30) + Reasoning (25) + GA (15). Scoring 50+ combined in Science & Maths clears CBT-1 easily.',
+        sections: [
+          { name: 'Mathematics', qs: 30, marks: 30, easy: 16, mod: 11, hard: 3, color: '#10b981' },
+          { name: 'General Science (NCERT 10th)', qs: 30, marks: 30, easy: 14, mod: 12, hard: 4, color: '#06b6d4' },
+          { name: 'General Intelligence & Reasoning', qs: 25, marks: 25, easy: 17, mod: 6, hard: 2, color: '#6366f1' },
+          { name: 'General Awareness', qs: 15, marks: 15, easy: 6, mod: 6, hard: 3, color: '#f59e0b' }
+        ],
+        topics: [
+          { section: 'General Science (NCERT 10th)', chapter: 'Human Biology, Diseases, Vitamins & Plant Kingdom', qs: 10, weight: '10.0%', time: '22s', tag: 'Must Do' },
+          { section: 'General Science (NCERT 10th)', chapter: 'Physics (Motion, Sound, Light) & Chemistry (Metals/Carbon)', qs: 20, weight: '20.0%', time: '35s', tag: 'Must Do' },
+          { section: 'Mathematics', chapter: 'Trigonometry, Geometry, Mensuration & Time-Work', qs: 14, weight: '14.0%', time: '55s', tag: 'High ROI' },
+          { section: 'General Intelligence & Reasoning', chapter: 'Alphabet/Number Series, Syllogism & Venn Diagram', qs: 12, weight: '12.0%', time: '36s', tag: 'High ROI' }
+        ],
+        questions: [
+          { qNo: 'Q.72', section: 'General Science (NCERT 10th)', topic: 'Biology • Human Physiology', diff: 'Easy', idealTime: '18s', trend: '30-Mark Science Core', text: 'Which endocrine gland in the human body is known as the "Master Gland" and regulates growth hormone?' },
+          { qNo: 'Q.14', section: 'Mathematics', topic: 'Boat & Stream', diff: 'Moderate', idealTime: '48s', trend: 'Standard RRB JE', text: 'A boat covers 36 km downstream in 3 hours and 24 km upstream in 3 hours. Find the speed of the stream.' }
+        ],
+        roadmap: [
+          { day: 'Day 1–3', focus: '30-Mark NCERT General Science', tasks: 'Complete Class 9 & 10 NCERT Physics, Chemistry & Biology key tables.' },
+          { day: 'Day 4–5', focus: '30-Mark Quant & 25-Mark Reasoning', tasks: 'Arithmetic word problems + Reasoning speed drills (target 48/55).' },
+          { day: 'Day 6–7', focus: 'Current Affairs & CBT-1 Simulation', tasks: 'Last 8 months Science/Tech & Sports CA + 2 full 90-min mocks.' }
+        ]
+      },
+
+      RRB_GROUP_D: {
+        board: 'RRB',
+        shortName: 'RRB Group D',
+        title: 'RRB Group D (Level-1 Track Maintainer / Pointsman) PYQ Analysis',
+        shiftMeta: 'Single-Stage CBT • 100 Questions • 90 Mins',
+        marking: '+1.0 / -0.33 • 90 Mins',
+        totalQsText: '100 Qs / 100 M',
+        schemeSub: '+1.0 Correct • -1/3 Negative • 90 Mins',
+        difficulty: 'Moderate (6.4/10)',
+        safeAttempts: 'Safe Attempts: 74–80 / 100 Qs (70+ Raw Marks)',
+        highYield: 'Reasoning (30 Qs) + General Science (25 Qs) = 55%',
+        highYieldSub: 'NCERT Exemplar Science, Seating Puzzles, Simplification',
+        timeTraps: '10 Questions',
+        timeTrapsSub: '8-Member Circular Seating & Ray-Diagram Sign Convention',
+        strategyTip: 'Group D asks conceptual NCERT Class 10 Exemplar Science questions (especially Ray Diagrams, Ohm’s Law & Chemical Reactions) plus 4–5 seating puzzles.',
+        sections: [
+          { name: 'General Intelligence & Reasoning', qs: 30, marks: 30, easy: 16, mod: 10, hard: 4, color: '#6366f1' },
+          { name: 'General Science (NCERT 10th)', qs: 25, marks: 25, easy: 10, mod: 11, hard: 4, color: '#06b6d4' },
+          { name: 'Mathematics', qs: 25, marks: 25, easy: 14, mod: 8, hard: 3, color: '#10b981' },
+          { name: 'General Awareness & Current Affairs', qs: 20, marks: 20, easy: 8, mod: 8, hard: 4, color: '#f59e0b' }
+        ],
+        topics: [
+          { section: 'General Science (NCERT 10th)', chapter: 'Optics (Concave/Convex Mirrors & Lenses) & Electricity', qs: 10, weight: '10.0%', time: '48s', tag: 'Must Do' },
+          { section: 'General Science (NCERT 10th)', chapter: 'Chemical Reactions, Metals/Non-Metals & Life Processes', qs: 11, weight: '11.0%', time: '34s', tag: 'Must Do' },
+          { section: 'General Intelligence & Reasoning', chapter: 'Circular/Linear Seating Arrangement & Puzzles', qs: 6, weight: '6.0%', time: '85s', tag: 'Time Consuming' },
+          { section: 'Mathematics', chapter: 'Simplification (BODMAS), Quadratic Eq & Percentage', qs: 11, weight: '11.0%', time: '42s', tag: 'High ROI' }
+        ],
+        questions: [
+          { qNo: 'Q.34', section: 'General Science (NCERT 10th)', topic: 'Light • Concave Mirror', diff: 'Moderate', idealTime: '40s', trend: 'Group D Favorite', text: 'Where should an object be placed in front of a concave mirror to obtain a real, inverted image of the same size?' },
+          { qNo: 'Q.11', section: 'Mathematics', topic: 'Quadratic Equations', diff: 'Easy', idealTime: '36s', trend: 'High Scoring', text: 'Find the roots of the quadratic equation: x² - 9x + 20 = 0.' }
+        ],
+        roadmap: [
+          { day: 'Day 1–3', focus: 'NCERT Class 10 Science Activities', tasks: 'Study all NCERT box activities, ray diagrams, pH values & chemical reactions.' },
+          { day: 'Day 4–5', focus: 'Reasoning Seating & Non-Verbal', tasks: 'Solve 20 seating arrangement puzzles + Syllogism & Inequality.' },
+          { day: 'Day 6–7', focus: 'Maths Speed & Full 90-Min Mocks', tasks: 'BODMAS, Quadratic equations, Mensuration + 2 full CBT simulations.' }
+        ]
+      },
+
+      RRB_RPF: {
+        board: 'RRB',
+        shortName: 'RRB RPF',
+        title: 'RRB RPF (Sub-Inspector & Constable) Official PYQ Analysis',
+        shiftMeta: 'Computer Based Test • 120 Questions • 90 Mins (45 sec/Q)',
+        marking: '+1.0 / -0.33 • 90 Mins',
+        totalQsText: '120 Qs / 120 M',
+        schemeSub: '+1.0 Correct • -1/3 Negative • 90 Mins',
+        difficulty: 'Easy–Moderate (5.8/10)',
+        safeAttempts: 'Safe Attempts: 96–104 / 120 Qs (92+ Raw Marks)',
+        highYield: 'General Awareness = 50 Questions (41.7% Weightage)',
+        highYieldSub: 'Indian Polity, History, Geography, Sports, Arithmetic (35Q)',
+        timeTraps: '9 Questions',
+        timeTrapsSub: '120-Question Speed Bottleneck (45 sec per question)',
+        strategyTip: 'RPF has 120 questions in 90 minutes with 50 marks dedicated purely to General Awareness. Finish all 50 GA questions in 18 minutes to save 72 minutes for Maths & Reasoning!',
+        sections: [
+          { name: 'General Awareness', qs: 50, marks: 50, easy: 22, mod: 20, hard: 8, color: '#f59e0b' },
+          { name: 'Arithmetic', qs: 35, marks: 35, easy: 20, mod: 11, hard: 4, color: '#10b981' },
+          { name: 'General Intelligence & Reasoning', qs: 35, marks: 35, easy: 23, mod: 9, hard: 3, color: '#6366f1' }
+        ],
+        topics: [
+          { section: 'General Awareness', chapter: 'Indian Constitution, Parliament, History & Geography', qs: 24, weight: '20.0%', time: '18s', tag: 'Must Do' },
+          { section: 'General Awareness', chapter: 'Sports Trophies, General Science & Current Events', qs: 18, weight: '15.0%', time: '18s', tag: 'Must Do' },
+          { section: 'Arithmetic', chapter: 'Ratio, Average, Percentage, SI/CI & Mensuration', qs: 20, weight: '16.7%', time: '46s', tag: 'High ROI' },
+          { section: 'General Intelligence & Reasoning', chapter: 'Analogy, Non-Verbal, Coding & Syllogism', qs: 22, weight: '18.3%', time: '36s', tag: 'Must Do' }
+        ],
+        questions: [
+          { qNo: 'Q.08', section: 'General Awareness', topic: 'Indian Polity', diff: 'Easy', idealTime: '14s', trend: '50-Mark GA Core', text: 'Which Article of the Indian Constitution abolishes "Untouchability" and forbids its practice in any form? (Article 17)' },
+          { qNo: 'Q.63', section: 'Arithmetic', topic: 'Average & Ratio', diff: 'Easy', idealTime: '38s', trend: 'High Accuracy', text: 'The average age of 15 soldiers is 24 years. If the captain’s age is included, the average increases by 1 year. Find captain’s age.' }
+        ],
+        roadmap: [
+          { day: 'Day 1–3', focus: '50-Mark GA Marathon', tasks: 'Lucent/NCERT Polity, Modern History, Indian Geography & Sports terminology.' },
+          { day: 'Day 4–5', focus: '35-Mark Pure Arithmetic (No Adv Maths)', tasks: 'Ratio, Percentage, Average, Profit-Loss & Time-Speed-Distance drills.' },
+          { day: 'Day 6–7', focus: '120-Question Speed Mocks', tasks: 'Practice finishing 120 Qs in 90 mins (target 32+ in Reasoning & 30+ in Maths).' }
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 2. APPLICATION STATE & INITIALIZATION
+    // =========================================================================
+    let currentExamKey = 'SSC_CGL';
+    let currentScope = 'ALL';
+    let weightageChartInstance = null;
+    let difficultyChartInstance = null;
+
+    window.onload = function () {
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+      bindExamPills();
+      selectExam('SSC_CGL', false);
+    };
+
+    // =========================================================================
+    // 3. BOARD SCOPE FILTERING (ALL 16 / SSC 9 / RRB 7) & EXAM SELECTION
+    // =========================================================================
+    function filterBoardScope(scope) {
+      currentScope = scope;
+
+      // Update Desktop Scope Buttons
+      document.querySelectorAll('.scope-btn').forEach(btn => {
+        const isTarget = btn.getAttribute('data-scope') === scope;
+        btn.className = isTarget
+          ? 'scope-btn px-2.5 py-1 rounded-lg bg-white text-slate-900 shadow-sm transition'
+          : 'scope-btn px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition';
+      });
+
+      // Sync Mobile Select
+      const mobileSelect = document.getElementById('mobile-board-select');
+      if (mobileSelect && mobileSelect.value !== scope) {
+        mobileSelect.value = scope;
+      }
+
+      // Show/Hide Exam Pills & Board Tags
+      const divider = document.getElementById('board-divider');
+      if (divider) {
+        divider.style.display = scope === 'ALL' ? 'inline-block' : 'none';
+      }
+
+      document.querySelectorAll('.board-tag, .exam-pill').forEach(el => {
+        const board = el.getAttribute('data-board');
+        if (scope === 'ALL' || board === scope) {
+          el.classList.remove('hidden');
+        } else {
+          el.classList.add('hidden');
+        }
+      });
+
+      // If active exam is outside chosen scope, switch to first exam of that scope
+      const activeBoard = EXAM_PRESETS[currentExamKey]?.board;
+      if (scope !== 'ALL' && activeBoard !== scope) {
+        const firstMatching = Object.keys(EXAM_PRESETS).find(k => EXAM_PRESETS[k].board === scope);
+        if (firstMatching) {
+          selectExam(firstMatching, false);
+        }
+      }
+    }
+
+    function bindExamPills() {
+      document.querySelectorAll('.exam-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          const examKey = pill.getAttribute('data-exam');
+          if (examKey) selectExam(examKey, true);
+        });
+      });
+    }
+
+    function loadSamplePreset(examKey) {
+      const preset = EXAM_PRESETS[examKey];
+      if (!preset) return;
+      if (currentScope !== 'ALL' && currentScope !== preset.board) {
+        filterBoardScope('ALL');
+      }
+      selectExam(examKey, true);
+      showToast(`Loaded ${preset.shortName} official pattern blueprint!`);
+    }
+
+    function selectExam(examKey, notify = false) {
+      const data = EXAM_PRESETS[examKey];
+      if (!data) return;
+      currentExamKey = examKey;
+
+      // Highlight Active Exam Pill
+      document.querySelectorAll('.exam-pill').forEach(pill => {
+        const isActive = pill.getAttribute('data-exam') === examKey;
+        pill.className = isActive
+          ? 'exam-pill active px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap bg-slate-900 text-white shadow-sm shrink-0'
+          : 'exam-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 shrink-0';
+      });
+
+      // Sync Upload Drawer Select & Marking Badge
+      const uploadSelect = document.getElementById('upload-exam-select');
+      if (uploadSelect) uploadSelect.value = examKey;
+      document.getElementById('marking-badge').textContent = data.marking;
+
+      // Update Banner
+      const boardBadge = document.getElementById('banner-board-badge');
+      boardBadge.textContent = `${data.board} • TCS iON / Eduquity Verified`;
+      boardBadge.className = data.board === 'SSC'
+        ? 'px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-400/30'
+        : 'px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+
+      document.getElementById('banner-shift-meta').textContent = data.shiftMeta;
+      document.getElementById('banner-paper-title').textContent = data.title;
+
+      // Update KPI Cards
+      document.getElementById('kpi-total-qs').textContent = data.totalQsText;
+      document.getElementById('kpi-scheme-sub').textContent = data.schemeSub;
+      document.getElementById('kpi-difficulty').textContent = data.difficulty;
+      document.getElementById('kpi-safe-attempts').textContent = data.safeAttempts;
+      document.getElementById('kpi-high-yield').textContent = data.highYield;
+      document.getElementById('kpi-high-yield-sub').textContent = data.highYieldSub;
+      document.getElementById('kpi-time-traps').textContent = data.timeTraps;
+      document.getElementById('kpi-time-traps-sub').textContent = data.timeTrapsSub;
+      document.getElementById('strategy-callout-text').textContent = data.strategyTip;
+
+      // Populate Section Filter Dropdowns
+      populateSectionDropdowns(data.sections);
+
+      // Render Charts & Tables
+      renderCharts(data);
+      renderSectionSummaryPills(data.sections);
+      renderTopicTable();
+      renderQuestionExplorer();
+      renderRoadmap(data.roadmap);
+
+      if (window.lucide) lucide.createIcons();
+      if (notify) {
+        showToast(`Switched analysis to ${data.shortName}`);
+      }
+    }
+
+    function populateSectionDropdowns(sections) {
+      const optionsHtml = `<option value="ALL">All Sections (${sections.length})</option>` +
+        sections.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
+      document.getElementById('topic-subject-filter').innerHTML = optionsHtml;
+      document.getElementById('explorer-subject-filter').innerHTML = optionsHtml;
+    }
+
+    // =========================================================================
+    // 4. CHARTS & TAB RENDERERS
+    // =========================================================================
+    function renderCharts(data) {
+      const labels = data.sections.map(s => s.name);
+      const qsData = data.sections.map(s => s.qs);
+      const colors = data.sections.map(s => s.color);
+
+      // Donut Chart: Weightage
+      const ctxWeight = document.getElementById('weightageChart').getContext('2d');
+      if (weightageChartInstance) weightageChartInstance.destroy();
+      weightageChartInstance = new Chart(ctxWeight, {
+        type: 'doughnut',
+        data: {
+          labels,
+          datasets: [{
+            data: qsData,
+            backgroundColor: colors,
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '64%',
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 10, font: { family: 'Inter', size: 11 } }
+            }
+          }
+        }
+      });
+
+      // Stacked Bar Chart: Difficulty Breakdown
+      const ctxDiff = document.getElementById('difficultyChart').getContext('2d');
+      if (difficultyChartInstance) difficultyChartInstance.destroy();
+      difficultyChartInstance = new Chart(ctxDiff, {
+        type: 'bar',
+        data: {
+          labels: data.sections.map(s => s.name.length > 22 ? s.name.slice(0, 20) + '…' : s.name),
+          datasets: [
+            { label: 'Easy (Scoring)', data: data.sections.map(s => s.easy), backgroundColor: '#10b981', borderRadius: 4 },
+            { label: 'Moderate', data: data.sections.map(s => s.mod), backgroundColor: '#f59e0b', borderRadius: 4 },
+            { label: 'Hard (Time-Trap)', data: data.sections.map(s => s.hard), backgroundColor: '#ef4444', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true, grid: { display: false }, ticks: { font: { family: 'Inter', size: 11 } } },
+            y: { stacked: true, beginAtZero: true, ticks: { font: { family: 'Inter', size: 11 } } }
+          },
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 10, font: { family: 'Inter', size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    function renderSectionSummaryPills(sections) {
+      const container = document.getElementById('section-pills-summary');
+      container.innerHTML = sections.map(s => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700">
+          <span class="w-2 h-2 rounded-full" style="background:${s.color}"></span>
+          ${s.name}: <strong>${s.qs} Qs (${s.marks}M)</strong>
+        </span>
+      `).join('');
+    }
+
+    function renderTopicTable() {
+      const data = EXAM_PRESETS[currentExamKey];
+      const query = document.getElementById('topic-search-input').value.toLowerCase().trim();
+      const secFilter = document.getElementById('topic-subject-filter').value;
+      const roiFilter = document.getElementById('topic-roi-filter').value;
+
+      const filtered = data.topics.filter(t => {
+        const matchQuery = !query || t.chapter.toLowerCase().includes(query) || t.section.toLowerCase().includes(query);
+        const matchSec = secFilter === 'ALL' || t.section === secFilter;
+        const matchRoi = roiFilter === 'ALL' || t.tag === roiFilter;
+        return matchQuery && matchSec && matchRoi;
+      });
+
+      const tbody = document.getElementById('topic-table-body');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-xs">No matching chapters found for current filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(t => {
+        const badgeClass = t.tag === 'Must Do'
+          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          : t.tag === 'High ROI'
+          ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+          : 'bg-rose-50 text-rose-700 border-rose-200';
+        return `
+          <tr class="hover:bg-slate-50/90 transition">
+            <td class="py-3 px-4 font-medium text-slate-600">${t.section}</td>
+            <td class="py-3 px-4 font-bold text-slate-900">${t.chapter}</td>
+            <td class="py-3 px-4 text-center font-semibold text-slate-800">${t.qs} Qs</td>
+            <td class="py-3 px-4 text-center font-semibold text-indigo-600">${t.weight}</td>
+            <td class="py-3 px-4 text-center font-mono text-slate-600">${t.time}</td>
+            <td class="py-3 px-4">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badgeClass}">${t.tag}</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderQuestionExplorer() {
+      const data = EXAM_PRESETS[currentExamKey];
+      const secFilter = document.getElementById('explorer-subject-filter').value;
+      const diffFilter = document.getElementById('explorer-diff-filter').value;
+
+      const filtered = data.questions.filter(q => {
+        const matchSec = secFilter === 'ALL' || q.section === secFilter;
+        const matchDiff = diffFilter === 'ALL' || q.diff === diffFilter;
+        return matchSec && matchDiff;
+      });
+
+      const grid = document.getElementById('question-cards-grid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full py-8 text-center text-slate-400 text-xs">No sample questions match the selected filter.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(q => {
+        const diffColor = q.diff === 'Easy'
+          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          : q.diff === 'Moderate'
+          ? 'bg-amber-50 text-amber-700 border-amber-200'
+          : 'bg-rose-50 text-rose-700 border-rose-200';
+        return `
+          <div class="rounded-2xl border border-slate-200 p-4 bg-slate-50/40 hover:bg-white hover:shadow-sm transition flex flex-col justify-between gap-3">
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-md">${q.qNo} • ${q.topic}</span>
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${diffColor}">${q.diff} • Ideal: ${q.idealTime}</span>
+              </div>
+              <p class="text-xs text-slate-800 font-medium leading-relaxed">${q.text}</p>
+            </div>
+            <div class="pt-2 border-t border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500">
+              <span>${q.section}</span>
+              <span class="font-semibold text-slate-700">${q.trend}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderRoadmap(roadmap) {
+      const grid = document.getElementById('roadmap-grid');
+      grid.innerHTML = roadmap.map((item, idx) => `
+        <div class="rounded-2xl border border-slate-200 p-4 bg-white shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-0.5 rounded-lg bg-indigo-600 text-white text-[11px] font-bold">${item.day}</span>
+            <span class="text-[11px] font-semibold text-slate-400">Sprint #${idx + 1}</span>
+          </div>
+          <h4 class="text-sm font-bold text-slate-900">${item.focus}</h4>
+          <p class="text-xs text-slate-600 leading-relaxed">${item.tasks}</p>
+        </div>
+      `).join('');
+    }
+
+    function switchAnalyticsTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.getAttribute('data-tab') === tabName;
+        btn.className = isActive
+          ? 'tab-btn active py-3.5 px-3 text-xs font-bold border-b-2 border-indigo-600 text-indigo-600 whitespace-nowrap flex items-center gap-1.5'
+          : 'tab-btn py-3.5 px-3 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap flex items-center gap-1.5';
+      });
+    }
+
+    // =========================================================================
+    // 5. PDF UPLOAD, DRAG-AND-DROP & SIMULATED OCR PIPELINE
+    // =========================================================================
+    function toggleUploadZone() {
+      const body = document.getElementById('upload-body');
+      const chevron = document.getElementById('upload-chevron');
+      body.classList.toggle('hidden');
+      if (chevron) {
+        chevron.setAttribute('data-lucide', body.classList.contains('hidden') ? 'chevron-down' : 'chevron-up');
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+
+    function handleDragOver(e) {
+      e.preventDefault();
+      document.getElementById('dropzone').classList.add('dropzone-active');
+    }
+
+    function handleDragLeave(e) {
+      e.preventDefault();
+      document.getElementById('dropzone').classList.remove('dropzone-active');
+    }
+
+    function handleDrop(e) {
+      e.preventDefault();
+      document.getElementById('dropzone').classList.remove('dropzone-active');
+      const files = e.dataTransfer?.files;
+      if (files && files.length > 0) {
+        processSelectedPdfFile(files[0]);
+      }
+    }
+
+    function handleFileSelect(e) {
+      const files = e.target.files;
+      if (files && files.length > 0) {
+        processSelectedPdfFile(files[0]);
+      }
+    }
+
+    function processSelectedPdfFile(file) {
+      document.getElementById('dropzone-title').innerHTML = `Selected PDF: <span class="text-indigo-700 font-bold">${file.name}</span>`;
+      document.getElementById('dropzone-subtitle').textContent = `Size: ${(file.size / 1024).toFixed(1)} KB • Ready for AI Question & Key Extraction`;
+      autoDetectExamFromFilename(file.name);
+      runSimulatedPdfParse(file.name);
+    }
+
+    function autoDetectExamFromFilename(filename) {
+      const lower = filename.toLowerCase();
+      const map = [
+        ['cgl', 'SSC_CGL'],
+        ['chsl', 'SSC_CHSL'],
+        ['mts', 'SSC_MTS'],
+        ['gd', 'SSC_GD'],
+        ['cpo', 'SSC_CPO'],
+        ['steno', 'SSC_STENO'],
+        ['jht', 'SSC_JHT'],
+        ['translator', 'SSC_JHT'],
+        ['selection', 'SSC_SEL_POST'],
+        ['ssc_je', 'SSC_JE'],
+        ['ntpc_ug', 'RRB_NTPC_UG'],
+        ['ntpc_grad', 'RRB_NTPC_GRAD'],
+        ['ntpc', 'RRB_NTPC_GRAD'],
+        ['alp', 'RRB_ALP'],
+        ['tech', 'RRB_TECH'],
+        ['rrb_je', 'RRB_JE'],
+        ['group_d', 'RRB_GROUP_D'],
+        ['groupd', 'RRB_GROUP_D'],
+        ['rpf', 'RRB_RPF']
+      ];
+      for (const [keyword, examKey] of map) {
+        if (lower.includes(keyword)) {
+          filterBoardScope('ALL');
+          selectExam(examKey, false);
+          break;
+        }
+      }
+    }
+
+    function runSimulatedPdfParse(customFileName = null) {
+      const box = document.getElementById('parse-progress-box');
+      const bar = document.getElementById('parse-bar');
+      const label = document.getElementById('parse-stage-label');
+      const pct = document.getElementById('parse-percent');
+      const btn = document.getElementById('analyze-btn');
+
+      box.classList.remove('hidden');
+      btn.disabled = true;
+      btn.classList.add('opacity-70');
+
+      const stages = [
+        { p: 25, text: 'Stage 1/4: Extracting TCS iON / Eduquity layout & Question IDs...' },
+        { p: 55, text: 'Stage 2/4: Mapping Chosen Options vs. Official Answer Keys...' },
+        { p: 82, text: 'Stage 3/4: Classifying Chapters, Difficulty & Ideal Solve Times...' },
+        { p: 100, text: 'Stage 4/4: Generating High-ROI Study Sprint & Charts!' }
+      ];
+
+      let step = 0;
+      const timer = setInterval(() => {
+        const s = stages[step];
+        bar.style.width = s.p + '%';
+        pct.textContent = s.p + '%';
+        label.textContent = s.text;
+        step++;
+
+        if (step >= stages.length) {
+          clearInterval(timer);
+          setTimeout(() => {
+            btn.disabled = false;
+            btn.classList.remove('opacity-70');
+            selectExam(currentExamKey, false);
+            if (customFileName) {
+              document.getElementById('banner-shift-meta').textContent = `Parsed File: ${customFileName} • AI Verified`;
+            }
+            showToast(`PDF Analysis Complete for ${EXAM_PRESETS[currentExamKey].shortName}!`);
+          }, 300);
+        }
+      }, 320);
+    }
+
+    // =========================================================================
+    // 6. CSV EXPORT & TOAST NOTIFICATIONS
+    // =========================================================================
+    function exportAnalysisCsv() {
+      const data = EXAM_PRESETS[currentExamKey];
+      const rows = [
+        ['Exam', 'Board', 'Section', 'Chapter / Topic', 'Questions Asked', 'Weightage', 'Ideal Solve Time', 'AI Priority Tag'],
+        ...data.topics.map(t => [data.shortName, data.board, t.section, t.chapter, t.qs, t.weight, t.time, t.tag])
+      ];
+
+      const csvContent = 'data:text/csv;charset=utf-8,' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement('a');
+      link.setAttribute('href', encodedUri);
+      link.setAttribute('download', `${currentExamKey}_PYQ_Analysis.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      showToast(`Exported ${currentExamKey}_PYQ_Analysis.csv`);
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'pointer-events-auto bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg border border-slate-700 flex items-center gap-2 fade-in';
+      toast.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      if (window.lucide) lucide.createIcons();
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+  </script>
+</body>
+</html>
